@@ -9,13 +9,14 @@ preference=state/'enabled'
 weather_path=state/'weather.json'
 try:
     weather=json.loads(weather_path.read_text())
-    weather={'density':max(0,min(2,int(weather.get('density',1)))), 'wind':max(-100,min(100,float(weather.get('wind',0)))),'tractor':weather.get('tractor',True) is not False}
-except (OSError,ValueError,TypeError): weather={'density':1,'wind':0,'tractor':True}
+    weather={'density':max(0,min(2,int(weather.get('density',1)))), 'wind':max(-100,min(100,float(weather.get('wind',0)))),'tractor':weather.get('tractor',True) is not False,'weekend':weather.get('weekend',False) is True}
+except (OSError,ValueError,TypeError): weather={'density':1,'wind':0,'tractor':True,'weekend':False}
 if not weather_path.exists(): weather_path.write_text(json.dumps(weather))
 env=os.environ.copy()
 # Quickshell may use jemalloc. A small overlay does not need an arena for
 # every worker thread; bound fragmentation and return unused pages promptly.
 # Respect an allocator policy explicitly supplied by the user's session.
+env.setdefault('QSG_RENDER_LOOP','basic')
 env.setdefault('MALLOC_CONF','narenas:2,dirty_decay_ms:1000,muzzy_decay_ms:1000')
 env['QML_IMPORT_PATH']=str(config/'imports')+(':'+env['QML_IMPORT_PATH'] if env.get('QML_IMPORT_PATH') else '')
 def installed():
@@ -42,8 +43,9 @@ with (state/'control.lock').open('w') as lock:
     enabled=not preference.exists() or preference.read_text().strip()=='1'
     if command=='status':
         print(json.dumps({'enabled':enabled,'running':running(),**weather}))
-    elif command in ('density','wind-left','wind-right','calm','tractor'):
-        if command=='tractor': weather['tractor']=not weather.get('tractor',True)
+    elif command in ('density','wind-left','wind-right','calm','tractor','weekend'):
+        if command=='weekend': weather['weekend']=not weather.get('weekend',False)
+        elif command=='tractor': weather['tractor']=not weather.get('tractor',True)
         elif command=='density': weather['density']=(weather['density']+1)%3
         elif command=='calm': weather['wind']=0
         else: weather['wind']=max(-100,min(100,weather['wind']+(-15 if command=='wind-left' else 15)))
@@ -58,4 +60,4 @@ with (state/'control.lock').open('w') as lock:
         preference.write_text('1\n' if enabled else '0\n')
         if enabled: start()
         else: stop()
-    else: raise SystemExit('Usage: control start|stop|toggle|restore|status|unload')
+    else: raise SystemExit('Usage: control start|stop|toggle|restore|status|unload|density|wind-left|wind-right|calm|tractor|weekend')

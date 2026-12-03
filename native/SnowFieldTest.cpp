@@ -557,8 +557,13 @@ void checkTractorPersonalityActions()
     field.setTractorAction("work");
     advance(field,16);
     check(!field.helperTractor().enabled,"reinforcement did not depart after returning to normal work");
+    // A weekend break must also take an active second tractor off screen.
+    field.setTractorAction("reinforcement");
+    advance(field,4);
+    check(field.helperTractor().enabled,"second reinforcement did not arrive");
     field.setTractorAction("home");
-    advance(field,10);
+    advance(field,20);
+    check(!field.helperTractor().enabled,"weekend failed to send the second tractor home");
     check(field.tractor().x < -80 || field.tractor().x >720,"home action failed to leave the screen");
     field.setTractorAction("work");
     advance(field,1);

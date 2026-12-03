@@ -241,7 +241,8 @@ void SnowField::setTractorAction(const QString &requested)
     m_tractorPhaseElapsed = 0;
     m_tractor.dumping = false;
     m_tractor.lift = 0;
-    if (previous == QStringLiteral("reinforcement")) m_helperLeaving = true;
+    if (previous == QStringLiteral("reinforcement") || action == QStringLiteral("home"))
+        m_helperLeaving = true;
     // A promised stoppage always happens in view, not at the off-screen turnaround.
     if (action != QStringLiteral("home") && action != QStringLiteral("work"))
         m_tractor.x = std::clamp(m_tractor.x, 45.0f, std::max(45.0f, m_width - 45.0f));
@@ -273,6 +274,10 @@ void SnowField::setTractorAction(const QString &requested)
     }
     if (action == QStringLiteral("reinforcement")) m_helperLeaving = false;
     if (action == QStringLiteral("work")) {
+        if(previous == QStringLiteral("home")) {
+            if(m_tractor.x < 0) m_tractor.direction = 1;
+            else if(m_tractor.x > m_width) m_tractor.direction = -1;
+        }
         m_tractor.x = std::clamp(m_tractor.x, -45.0f, m_width + 45);
         m_tractor.y = m_height;
     }

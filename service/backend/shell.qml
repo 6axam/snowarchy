@@ -14,6 +14,7 @@ ShellRoot {
     property int density: 1
     property real breeze: 0
     property bool tractorOn: true
+    property bool tractorWeekend: false
     FileView {
         id: settings
         path: Quickshell.env("HOME") + "/.local/state/holiday-snow/weather.json"
@@ -25,6 +26,7 @@ ShellRoot {
                 root.density=Math.max(0,Math.min(2,Number(v.density)||0))
                 root.breeze=Math.max(-100,Math.min(100,Number(v.wind)||0))
                 root.tractorOn=v.tractor !== false
+                root.tractorWeekend=v.weekend === true
             } catch (_) {}
         }
     }
@@ -102,6 +104,7 @@ ShellRoot {
                 pointerX:root.pointerX-snow.screen.x
                 pointerY:root.pointerY-snow.screen.y
                 active:!snow.fullscreen && root.tractorOn
+                weekend:root.tractorWeekend
             }
             SnowObjects { anchors.fill: parent; engine: simulation }
             MouseArea {

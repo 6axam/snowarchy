@@ -10,12 +10,12 @@
 class NativeSnow : public QQuickItem
 {
     Q_OBJECT
-    Q_PROPERTY(QVariantMap tractorState READ tractorState NOTIFY objectsChanged)
-    Q_PROPERTY(QVariantMap helperTractorState READ helperTractorState NOTIFY objectsChanged)
+    Q_PROPERTY(QVariantMap tractorState READ tractorState NOTIFY tractorStateChanged)
+    Q_PROPERTY(QVariantMap helperTractorState READ helperTractorState NOTIFY helperTractorStateChanged)
     Q_PROPERTY(bool tractorEnabled READ tractorEnabled WRITE setTractorEnabled NOTIFY tractorEnabledChanged)
-    Q_PROPERTY(QVariantList ballStates READ ballStates NOTIFY objectsChanged)
-    Q_PROPERTY(QVariantList smearStates READ smearStates NOTIFY objectsChanged)
-    Q_PROPERTY(QVariantList ballRects READ ballRects NOTIFY objectsChanged)
+    Q_PROPERTY(QVariantList ballStates READ ballStates NOTIFY ballStatesChanged)
+    Q_PROPERTY(QVariantList smearStates READ smearStates NOTIFY smearStatesChanged)
+    Q_PROPERTY(QVariantList ballRects READ ballRects NOTIFY ballRectsChanged)
     Q_PROPERTY(int topY READ topY WRITE setTopY NOTIFY topYChanged)
     Q_PROPERTY(QVariantList ledges READ ledges WRITE setLedges NOTIFY ledgesChanged)
     Q_PROPERTY(QVariantList inputRects READ inputRects NOTIFY inputRectsChanged)
@@ -54,7 +54,13 @@ public:
     Q_INVOKABLE QString stats() const;
 
 signals:
+    // Kept for callers observing the whole scene; QML properties use focused signals.
     void objectsChanged();
+    void tractorStateChanged();
+    void helperTractorStateChanged();
+    void ballStatesChanged();
+    void smearStatesChanged();
+    void ballRectsChanged();
     void tractorSnowStolen();
     void tractorEnabledChanged();
     void topYChanged();
@@ -86,6 +92,8 @@ private:
     bool m_tractorEnabled = true;
     std::uint64_t m_objectsRevision = ~std::uint64_t(0);
     std::uint64_t m_inputRevision = 0, m_brushCalls = 0, m_totalKicked = 0;
+    std::uint64_t m_profileFrames = 0, m_profilePhysicsNs = 0, m_profileObjectsNs = 0;
+    std::uint64_t m_profileInputNs = 0, m_profileTickNs = 0;
     int m_topY = 34, m_lastBrushMoved = 0;
     qreal m_emissionRate = 110;
     qreal m_wind = 0;

@@ -22,5 +22,7 @@ jobs:
         run: node tests/window-geometry.cjs
       - name: Tractor personality
         run: node tests/tractor-mind.cjs
+      - name: Weekend preferences
+        run: python tests/weekend-control.py
       - name: Installer isolation
         run: bash tests/installer-test.sh

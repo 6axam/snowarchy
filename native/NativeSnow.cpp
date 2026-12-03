@@ -459,15 +459,25 @@ void NativeSnow::tick()
     m_frameClock.restart();
     if (width() <= 0 || height() <= 0 || !isVisible())
         return;
+    QElapsedTimer workClock;
+    workClock.start();
     const bool hadAir = !m_field.air().empty();
     const auto oldRevision = m_field.bedRevision();
     m_field.seedSky(float(m_emissionRate));
     m_field.advance(dt, float(m_emissionRate));
+    const auto physicsDone = workClock.nsecsElapsed();
     refreshObjects();
+    const auto objectsDone = workClock.nsecsElapsed();
     if (hadAir || !m_field.air().empty() || oldRevision != m_field.bedRevision())
         update();
     if (!m_inputClock.isValid() || m_inputClock.hasExpired(200))
         refreshInputRects();
+    const auto tickDone = workClock.nsecsElapsed();
+    ++m_profileFrames;
+    m_profilePhysicsNs += std::uint64_t(physicsDone);
+    m_profileObjectsNs += std::uint64_t(objectsDone-physicsDone);
+    m_profileInputNs += std::uint64_t(tickDone-objectsDone);
+    m_profileTickNs += std::uint64_t(tickDone);
 }
 
 void NativeSnow::refreshObjects()
@@ -490,8 +500,8 @@ void NativeSnow::refreshObjects()
             {"trips",qulonglong(tractor.trips)},{"action",action},{"engineOn",!parked},
             {"headlights",!parked && (!honking || flash)},{"horn",horn},{"hidden",action=="home" && (tractor.x < -80 || tractor.x > width()+80)}};
     };
-    m_tractorState = vehicleState(m_field.tractor(), false);
-    m_helperTractorState = vehicleState(m_field.helperTractor(), true);
+    QVariantMap tractor = vehicleState(m_field.tractor(), false);
+    QVariantMap helper = vehicleState(m_field.helperTractor(), true);
     QVariantList balls, smears, rects;
     for(const auto &ball : m_field.balls()) {
         balls.push_back(QVariantMap{
@@ -504,8 +514,26 @@ void NativeSnow::refreshObjects()
         smears.push_back(QVariantMap{{"key",QString::number(smear.id)}, {"x",smear.x},
             {"y",smear.y}, {"rx",smear.rx}, {"ry",smear.ry}});
     }
-    m_ballStates=std::move(balls); m_smearStates=std::move(smears); m_ballRects=std::move(rects);
-    emit objectsChanged();
+    // A moving tractor must not invalidate an unchanged helper, empty smear
+    // model or stationary snowball input region on every frame. Assign the
+    // complete snapshot first, then notify only the properties that changed.
+    const bool tractorChanged = tractor != m_tractorState;
+    const bool helperChanged = helper != m_helperTractorState;
+    const bool ballsChanged = balls != m_ballStates;
+    const bool smearsChanged = smears != m_smearStates;
+    const bool rectsChanged = rects != m_ballRects;
+    if (tractorChanged) m_tractorState = std::move(tractor);
+    if (helperChanged) m_helperTractorState = std::move(helper);
+    if (ballsChanged) m_ballStates = std::move(balls);
+    if (smearsChanged) m_smearStates = std::move(smears);
+    if (rectsChanged) m_ballRects = std::move(rects);
+    if (tractorChanged) emit tractorStateChanged();
+    if (helperChanged) emit helperTractorStateChanged();
+    if (ballsChanged) emit ballStatesChanged();
+    if (smearsChanged) emit smearStatesChanged();
+    if (rectsChanged) emit ballRectsChanged();
+    if (tractorChanged || helperChanged || ballsChanged || smearsChanged || rectsChanged)
+        emit objectsChanged();
 }
 
 bool NativeSnow::press(qreal x,qreal y)
@@ -577,7 +605,12 @@ QString NativeSnow::stats() const
         {QStringLiteral("massValid"), m_field.massValid()},
         {QStringLiteral("brushCalls"), qint64(m_brushCalls)},
         {QStringLiteral("lastBrushMoved"), m_lastBrushMoved},
-        {QStringLiteral("totalKicked"), qint64(m_totalKicked)}
+        {QStringLiteral("totalKicked"), qint64(m_totalKicked)},
+        {QStringLiteral("tickProfileSamples"), qint64(m_profileFrames)},
+        {QStringLiteral("physicsUsPerFrame"), m_profileFrames ? double(m_profilePhysicsNs)/(1000*m_profileFrames) : 0},
+        {QStringLiteral("objectSyncUsPerFrame"), m_profileFrames ? double(m_profileObjectsNs)/(1000*m_profileFrames) : 0},
+        {QStringLiteral("inputGeometryUsPerFrame"), m_profileFrames ? double(m_profileInputNs)/(1000*m_profileFrames) : 0},
+        {QStringLiteral("nativeTickUsPerFrame"), m_profileFrames ? double(m_profileTickNs)/(1000*m_profileFrames) : 0}
     };
     return QString::fromUtf8(QJsonDocument(counts).toJson(QJsonDocument::Compact));
 }

@@ -7,5 +7,7 @@
   "density1": "Steady snow",
   "density2": "Blizzard",
   "wind": "Wind: %1",
-  "controls": "Right click: snowfall · wheel: wind · middle click: calm"
+  "controls": "Right click: snowfall · wheel: wind · middle click: weekend / back to work",
+  "weekendOn": "Tractor is away for the weekend",
+  "weekendOff": "Tractor is at work"
 }

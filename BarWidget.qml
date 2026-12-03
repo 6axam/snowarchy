@@ -13,6 +13,7 @@ BarWidget {
     property bool failed: false
     property int density: 1
     property real wind: 0
+    property bool tractorWeekend: false
     implicitWidth: button.implicitWidth
     implicitHeight: button.implicitHeight
     Commons.Translations { id: strings; directory: Qt.resolvedUrl("i18n") }
@@ -31,7 +32,7 @@ BarWidget {
         id: status
         command: [root.control, "status"]
         stdout: SplitParser { onRead: data => {
-            try { var s=JSON.parse(data); root.snowRunning=s.running; root.density=s.density; root.wind=s.wind; root.known=true } catch (_) {}
+            try { var s=JSON.parse(data); root.snowRunning=s.running; root.density=s.density; root.wind=s.wind; root.tractorWeekend=s.weekend===true; root.known=true } catch (_) {}
         } }
     }
     Process {
@@ -44,12 +45,12 @@ BarWidget {
         bar: root.bar
         text: "󰼶"
         active: root.snowRunning
-        tooltipText: (!root.known ? strings.t("loading") : root.failed ? strings.t("error") : root.snowRunning ? strings.t("on") : strings.t("off")) + "\n" + strings.t("density" + root.density) + " · " + strings.t("wind").arg(root.wind) + "\n" + strings.t("controls")
+        tooltipText: (!root.known ? strings.t("loading") : root.failed ? strings.t("error") : root.snowRunning ? strings.t("on") : strings.t("off")) + "\n" + strings.t("density" + root.density) + " · " + strings.t("wind").arg(root.wind) + "\n" + strings.t(root.tractorWeekend ? "weekendOn" : "weekendOff") + "\n" + strings.t("controls")
         interactive: !change.running
         onPressed: button => {
             if (button===Qt.LeftButton) root.toggle()
             else if(button===Qt.RightButton) root.action("density")
-            else if(button===Qt.MiddleButton) root.action("calm")
+            else if(button===Qt.MiddleButton) root.action("weekend")
         }
         onWheelMoved: delta => root.action(delta>0 ? "wind-right" : "wind-left")
     }

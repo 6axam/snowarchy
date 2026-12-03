@@ -11,6 +11,8 @@ Item {
     property real pointerX: -9999
     property real pointerY: -9999
     property bool active: true
+    property bool weekend: false
+    onWeekendChanged: syncWeekend(true)
     property var config: null
     property var saved: null
     property bool memoryLoaded: false
@@ -32,12 +34,48 @@ Item {
     function initialize() {
         if(mind || !config || !memoryLoaded) return
         mind=Mind.create(config,saved)
+        // A weekend may have been switched off while the backend was stopped.
+        if(saved && saved.weekend === true && !weekend) {
+            mind.action="work"
+            mind.actionRemaining=0
+            mind.reconciledAt=Date.now()/1000
+            mind.lastActionAt=mind.reconciledAt
+            dirty=true
+        }
         revision++
-        engine.setTractorAction(mind.action)
+        engine.setTractorAction(weekend ? "home" : mind.action)
+        lastTick=Date.now()
+    }
+    function syncWeekend(announce) {
+        if(!mind) return
+        reactionUntil=0
+        wasNear=false
+        if(weekend) {
+            // This is an external indefinite break, not a timed punishment.
+            // Native "home" drives both vehicles away without gathering new snow.
+            engine.setTractorAction("home")
+            dirty=true
+            saveMemory()
+            if(announce) say("Всё, я на выходные. Снег не трогать!")
+        } else {
+            // Return to actual work, retaining memories and promised obligations.
+            mind.action="work"
+            mind.actionRemaining=0
+            mind.reconciledAt=Date.now()/1000
+            mind.lastActionAt=mind.reconciledAt
+            engine.setTractorAction("work")
+            if(announce) say("Выходные закончились. Ну шо, работаем?")
+            revision++
+            dirty=true
+            saveMemory()
+        }
         lastTick=Date.now()
     }
     function snapshot() {
-        return mind ? JSON.stringify({version:1, character:Mind.snapshot(mind)}) : "{}"
+        if(!mind) return "{}"
+        var state=Mind.snapshot(mind)
+        state.weekend=weekend
+        return JSON.stringify({version:1, character:state})
     }
     function saveMemory() {
         if(!mind || !memoryLoaded || !dirty) return
@@ -108,14 +146,14 @@ Item {
     Connections {
         target:root.engine
         function onTractorSnowStolen() {
-            if(!root.mind) return
+            if(!root.mind || root.weekend) return
             root.apply(Mind.steal(root.mind,Date.now()/1000))
             root.saveMemory()
         }
     }
     Timer {
         id:pulse
-        interval:100;repeat:true;running:root.active && root.vehicle.enabled === true && root.mind !== null
+        interval:100;repeat:true;running:root.active && !root.weekend && root.vehicle.enabled === true && root.mind !== null
         onRunningChanged: root.lastTick=Date.now()
         onTriggered: {
             var now=Date.now(),dt=Math.max(0,Math.min(.5,(now-root.lastTick)/1000))
@@ -144,7 +182,7 @@ Item {
         }
     }
     Rectangle {
-        visible:root.shown && ["strike","lunch","complaint","sick","engineOff"].indexOf(root.action)>=0
+        visible:root.shown && !root.weekend && ["strike","lunch","complaint","sick","engineOff"].indexOf(root.action)>=0
         x:Math.max(5,Math.min(root.width-width-5,Number(root.vehicle.x)-width/2))
         y:Math.max(15,Number(root.vehicle.y)-139)
         width:sign.implicitWidth+18;height:25;radius:4
@@ -153,7 +191,7 @@ Item {
     }
     // A bounded puff effect: six reusable particles, no unbounded emitter.
     Repeater {
-        model:root.shown && root.action==="breakdown" ? 6 : 0
+        model:root.shown && !root.weekend && root.action==="breakdown" ? 6 : 0
         Rectangle {
             required property int index
             property real progress
