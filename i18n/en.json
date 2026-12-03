@@ -1,0 +1,11 @@
+{
+  "on": "Snow is on · click to turn off",
+  "off": "Snow is off · click to turn on",
+  "error": "Snow failed to start · click to retry",
+  "loading": "Checking snowfall…",
+  "density0": "Light snow",
+  "density1": "Steady snow",
+  "density2": "Blizzard",
+  "wind": "Wind: %1",
+  "controls": "Right click: snowfall · wheel: wind · middle click: calm"
+}

@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "maks.holiday-snow",
+  "name": "Snowarchy ❄️",
+  "version": "1.8.0",
+  "author": "6axam",
+  "description": "Новогодний вайб для Omarchy: живой снег, объёмные снежки, снеговики и нарядный трактор с ёлочкой.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
+  "barWidget": {
+    "displayName": "Snowarchy",
+    "description": "Включить или выключить снег",
+    "category": "Utility",
+    "allowMultiple": false,
+    "defaultSection": "centerEnd"
+  }
+}

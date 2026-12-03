@@ -1,0 +1,24 @@
+# Only publish the portable plugin. This workspace also contains private backups.
+/*
+!/.gitignore
+!/README.md
+!/LICENSE
+!/manifest.json
+!/BarWidget.qml
+!/install.sh
+!/uninstall.sh
+!/native/
+!/service/
+!/i18n/
+!/tests/
+!/docs/
+!/.github/
+
+**/build/
+**/__pycache__/
+**/*.py[cod]
+**/*.so
+**/*.bak
+**/.env
+**/.env.*
+**/*.log

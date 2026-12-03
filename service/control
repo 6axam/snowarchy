@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+import fcntl, json, os, subprocess, sys, time
+from pathlib import Path
+base=Path(__file__).resolve().parent
+config=base/'backend'
+state=Path.home()/'.local/state/holiday-snow'
+state.mkdir(parents=True,exist_ok=True)
+preference=state/'enabled'
+weather_path=state/'weather.json'
+try:
+    weather=json.loads(weather_path.read_text())
+    weather={'density':max(0,min(2,int(weather.get('density',1)))), 'wind':max(-100,min(100,float(weather.get('wind',0)))),'tractor':weather.get('tractor',True) is not False}
+except (OSError,ValueError,TypeError): weather={'density':1,'wind':0,'tractor':True}
+if not weather_path.exists(): weather_path.write_text(json.dumps(weather))
+env=os.environ.copy()
+env['QML_IMPORT_PATH']=str(config/'imports')+(':'+env['QML_IMPORT_PATH'] if env.get('QML_IMPORT_PATH') else '')
+def installed():
+    try:
+        settings=json.loads((Path.home()/'.config/omarchy/shell.json').read_text())
+        return 'maks.holiday-snow' not in settings.get('disabledPlugins',[]) and any(
+            item.get('id')=='maks.holiday-snow' for section in settings['bar']['layout'].values() for item in section)
+    except (OSError,ValueError,KeyError): return False
+def running():
+    r=subprocess.run(['qs','list','-p',str(config)],capture_output=True,text=True,env=env)
+    return r.returncode==0 and 'Process ID:' in r.stdout
+def stop():
+    if running():
+        subprocess.run(['qs','kill','-p',str(config)],capture_output=True,env=env)
+        for _ in range(40):
+            if not running(): return
+            time.sleep(.05)
+def start():
+    if not running():
+        subprocess.run(['qs','-n','-d','-p',str(config)],env=env,stdout=subprocess.DEVNULL,check=True)
+command=sys.argv[1] if len(sys.argv)>1 else 'toggle'
+with (state/'control.lock').open('w') as lock:
+    fcntl.flock(lock,fcntl.LOCK_EX)
+    enabled=not preference.exists() or preference.read_text().strip()=='1'
+    if command=='status':
+        print(json.dumps({'enabled':enabled,'running':running(),**weather}))
+    elif command in ('density','wind-left','wind-right','calm','tractor'):
+        if command=='tractor': weather['tractor']=not weather.get('tractor',True)
+        elif command=='density': weather['density']=(weather['density']+1)%3
+        elif command=='calm': weather['wind']=0
+        else: weather['wind']=max(-100,min(100,weather['wind']+(-15 if command=='wind-left' else 15)))
+        weather_path.write_text(json.dumps(weather))
+    elif command=='unload':
+        if not installed(): stop()
+    elif command=='restore':
+        if installed() and enabled: start()
+        else: stop()
+    elif command in ('start','stop','toggle'):
+        enabled=command=='start' or (command=='toggle' and not running())
+        preference.write_text('1\n' if enabled else '0\n')
+        if enabled: start()
+        else: stop()
+    else: raise SystemExit('Usage: control start|stop|toggle|restore|status|unload')
