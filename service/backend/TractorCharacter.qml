@@ -16,7 +16,6 @@ Item {
     property bool memoryLoaded: false
     property var mind: null
     property int revision: 0
-    property real irritation: { var r=revision; return mind ? mind.irritation : 0 }
     property int stage: { var r=revision; return mind ? mind.stage : 1 }
     property string action: { var r=revision; return mind ? mind.action : "work" }
     property double reactionUntil: 0
@@ -148,25 +147,6 @@ Item {
         agitated:root.stage>=3 && root.reacting
     }
     SnowTractor { anchors.fill:parent;vehicle:root.engine.helperTractorState }
-    // State labels and irritation stay legible regardless of tractor facing.
-    Item {
-        x:Math.max(12,Math.min(root.width-92,Number(root.vehicle.x)-40))
-        y:Math.max(10,Number(root.vehicle.y)-96)
-        visible:root.shown
-        width:80;height:8
-        Rectangle {anchors.fill:parent;radius:3;color:"#cc15232e";border.color:"#66788793";border.width:1}
-        Rectangle {x:2;y:2;width:76*root.irritation/100;height:4;radius:2;color:root.stage<=2 ? "#b8dc9d" : root.stage===3 ? "#f2c467" : "#f07d72"}
-        Text {
-            y:-17;anchors.horizontalCenter:parent.horizontalCenter
-            textFormat:Text.PlainText
-            font.pixelSize:10;color:"#ecf1f4";style:Text.Outline;styleColor:"#182730"
-            text:Math.round(root.irritation)+"%"+(root.action!=="work" ? " · "+root.label(root.action) : "")
-        }
-    }
-    function label(mode) {
-        var names={engineOff:"мотор выключен",home:"домой",strike:"ЗАБАСТОВКА",chase:"стой!",dump:"возвращаю снег",pile:"сугроб",lunch:"обед",reinforcement:"подкрепление",slow:"не спешу",avoid:"обиделся",breakdown:"ремонт",patrol:"разъезжаю",horn:"БИП-БИП!",complaint:"жалоба",sick:"больничный"}
-        return names[mode] || mode
-    }
     Rectangle {
         visible:root.shown && ["strike","lunch","complaint","sick","engineOff"].indexOf(root.action)>=0
         x:Math.max(5,Math.min(root.width-width-5,Number(root.vehicle.x)-width/2))
