@@ -103,7 +103,7 @@ try:
         (staged / 'service/backend').mkdir(parents=True)
         shutil.copy2(root / 'service/control', staged / 'service/control')
         for path in (root / 'service/backend').iterdir():
-            if path.is_file() and path.suffix in ('.qml', '.js', '.py', '.json', '.wav'):
+            if path.is_file() and path.suffix in ('.qml', '.js', '.py', '.json', '.wav', '.ttf', '.txt'):
                 shutil.copy2(path, staged / 'service/backend' / path.name)
         shutil.copytree(module, staged / 'service/backend/imports/HolidaySnow', ignore=shutil.ignore_patterns('*.o', '*.cpp', '*.h'))
         (staged / 'service/control').chmod(0o755)

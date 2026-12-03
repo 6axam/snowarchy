@@ -23,14 +23,8 @@ Item {
     property bool wasNear: false
     property bool dirty: false
     property string lastSaved: ""
-    property string speech: ""
-    property real speechX: 0
-    property real speechY: 0
-    property real speechProgress: 1
     property double lastTick: 0
     property string memoryPath: Quickshell.env("HOME")+"/.local/state/holiday-snow/tractor-"+screenName.replace(/[^A-Za-z0-9_-]/g,"_")+".json"
-    property string helperSpeech: ""
-    property double helperSpeechUntil: 0
     readonly property var vehicle: engine.tractorState
     readonly property bool shown: vehicle.enabled === true && vehicle.hidden !== true
     readonly property bool reacting: pulse.running && lastTick < reactionUntil
@@ -53,10 +47,7 @@ Item {
     }
     function say(text) {
         if(!text || !shown) return
-        speech=String(text)
-        speechX=Math.max(130,Math.min(width-130,Number(vehicle.x)))
-        speechY=Math.max(100,Math.min(height-105,Number(vehicle.y)-155))
-        speechMotion.restart()
+        mainWords.showMessage(text,Number(vehicle.x),Number(vehicle.y)-110)
     }
     function honk() {
         var now=Date.now()
@@ -70,15 +61,14 @@ Item {
         dirty=true
         if(!event) return
         if(event.action) {
+            var previousAction=engine.tractorState.action
             engine.setTractorAction(event.action)
             if(event.action==="reinforcement") {
                 var replies=config.actions.reinforcement.helper || ["Братан, я за тебя."]
-                helperSpeech=replies[Math.floor(Math.random()*replies.length)]
-                helperSpeechUntil=Date.now()+5000
-            } else if(event.action==="work" && helperSpeechUntil>0) {
+                helperWords.showMessage(replies[Math.floor(Math.random()*replies.length)],Number(engine.helperTractorState.x),Number(engine.helperTractorState.y)-110)
+            } else if(event.action==="work" && previousAction==="reinforcement") {
                 var farewells=config.actions.reinforcement.return || ["Всё, братан, дальше сам."]
-                helperSpeech=farewells[Math.floor(Math.random()*farewells.length)]
-                helperSpeechUntil=Date.now()+5000
+                helperWords.showMessage(farewells[Math.floor(Math.random()*farewells.length)],Number(engine.helperTractorState.x),Number(engine.helperTractorState.y)-110)
             }
         }
         if(event.speech) say(event.speech)
@@ -172,27 +162,10 @@ Item {
             }
         }
     }
-    Rectangle {
-        visible:root.speech.length>0 && root.speechProgress<1
-        x:Math.max(6,Math.min(root.width-width-6,root.speechX-width/2))
-        y:root.speechY-root.speechProgress*45
-        width:Math.min(330,speechText.implicitWidth+24)
-        height:speechText.implicitHeight+18
-        radius:8;color:"#ed182731";border.color:root.stage>=4 ? "#e9a275" : "#93adba"
-        opacity:Math.min(1,(1-root.speechProgress)*2.6)
-        Text {
-            id:speechText
-            anchors.centerIn:parent;width:Math.min(306,implicitWidth)
-            textFormat:Text.PlainText
-            text:root.speech;color:"#f2f5f7";font.pixelSize:13;wrapMode:Text.WordWrap
-        }
+    FloatingSpeech {
+        id:mainWords
+        anchors.fill:parent
+        duration:root.config && root.config.speechDuration ? root.config.speechDuration*1000 : 4500
     }
-    NumberAnimation {id:speechMotion;target:root;property:"speechProgress";from:0;to:1;duration:root.config && root.config.speechDuration ? root.config.speechDuration*1000 : 4500;easing.type:Easing.OutCubic}
-    Rectangle {
-        visible:root.engine.helperTractorState.enabled===true && root.lastTick<root.helperSpeechUntil
-        x:Math.max(5,Math.min(root.width-width-5,Number(root.engine.helperTractorState.x)-width/2))
-        y:Math.max(12,Number(root.engine.helperTractorState.y)-115)
-        width:helperText.implicitWidth+18;height:28;radius:6;color:"#e51c3341";border.color:"#82b4c2"
-        Text {id:helperText;anchors.centerIn:parent;textFormat:Text.PlainText;text:root.helperSpeech;color:"#edf5f8";font.pixelSize:12}
-    }
+    FloatingSpeech {id:helperWords;anchors.fill:parent}
 }
