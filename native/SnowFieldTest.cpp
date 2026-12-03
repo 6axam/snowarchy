@@ -294,7 +294,7 @@ void checkTractor()
     auto beforeExit = field.exited();
 
     field.setTractorEnabled(true);
-    advance(field, 2);
+    advance(field, 4);
     const auto &tractor = field.tractor();
     const auto ballById = [&](std::uint64_t id) -> const SnowField::Ball * {
         const auto found = std::find_if(field.balls().begin(), field.balls().end(),
@@ -307,7 +307,7 @@ void checkTractor()
         return *ball;
     };
     check(tractor.x > 130 && tractor.x < 160 && tractor.y == height && tractor.direction == 1
-              && tractor.speed == 100 && tractor.wheelAngle != 0 && !tractor.dumping,
+              && tractor.speed == 50 && tractor.wheelAngle != 0 && !tractor.dumping,
           "tractor did not drive along the floor at its configured speed");
     const auto &rightBall = pushed();
     check(rightBall.grains.size() > 80 && rightBall.grains.size() + field.floor().count == initialFloor.size()
@@ -346,7 +346,7 @@ void checkTractor()
     const auto finishTrip = [&](std::uint64_t trip, int direction) {
         const auto beforeDump = tractor.dumped;
         bool sawLift = false;
-        for (int frame = 0; frame < 330 && tractor.trips < trip; ++frame) {
+        for (int frame = 0; frame < 660 && tractor.trips < trip; ++frame) {
             const auto previousDump = tractor.dumped;
             const auto previousId = tractor.ballId;
             const auto *previousBall = ballById(previousId);
@@ -382,14 +382,14 @@ void checkTractor()
     check(field.air().empty() && field.floor().count > 200, "second tractor test pass lacked fresh snow");
     beforeExit = field.exited();
     field.setTractorEnabled(true);
-    advance(field, 1.4f);
+    advance(field, 2.8f);
     const auto &leftBall = pushed();
     const auto stolenId = leftBall.id;
     const auto stolenMass = objectGrains(leftBall.grains);
     check(leftBall.x + leftBall.radius < tractor.x && field.grabBall(leftBall.x, leftBall.y)
               && tractor.ballId == 0 && ballById(stolenId)->held, "grabbing a pushed snowball did not detach it");
     field.dragBall(420, 190, 0.12f);
-    advance(field, 0.7f);
+    advance(field, 1.4f);
     check(pushed().id != stolenId && objectGrains(ballById(stolenId)->grains) == stolenMass,
           "tractor did not start a fresh snowball after the previous one was taken");
     finishTrip(2, -1);
@@ -456,10 +456,10 @@ void checkTractorMerging()
         return found == field.balls().end() ? nullptr : &*found;
     };
     field.setTractorEnabled(true);
-    for (int frame = 0; frame < 75 && field.tractor().ballId == 0; ++frame)
+    for (int frame = 0; frame < 150 && field.tractor().ballId == 0; ++frame)
         field.advance(1.0f / 30, 0);
     check(field.tractor().ballId == secondId, "empty tractor failed to take over a resting ball at the front blade");
-    for (int frame = 0; frame < 65 && get(firstId); ++frame)
+    for (int frame = 0; frame < 130 && get(firstId); ++frame)
         field.advance(1.0f / 30, 0);
     check(!get(firstId) && field.tractor().ballId == secondId && get(secondId),
           "tractor failed to merge the second loose contact while keeping one snowball object");
@@ -524,7 +524,7 @@ void checkTractorPersonalityActions()
     advance(field,30,180);
     advance(field,8);
     field.setTractorEnabled(true);
-    advance(field,2);
+    advance(field,4);
     check(field.tractor().ballId != 0,"personality fixture tractor failed to collect snow");
     const float x = field.tractor().x;
     field.setTractorAction("engineOff");
@@ -533,7 +533,7 @@ void checkTractorPersonalityActions()
         "stopped engine continued moving");
     field.setTractorAction("slow");
     advance(field,1);
-    check(std::abs(field.tractor().x-x-50)<.01f && field.tractor().speed==50,
+    check(std::abs(field.tractor().x-x-25)<.01f && field.tractor().speed==25,
         "slow action must move and sweep at exactly half speed");
     const auto ballId=field.tractor().ballId;
     field.setTractorAction("dump");
@@ -542,7 +542,7 @@ void checkTractorPersonalityActions()
     for (const auto &ball:field.balls()) if(ball.id==ballId)
         check(ball.grains.empty(),"revenge dump left duplicated snow in old ball");
     field.setTractorAction("reinforcement");
-    advance(field,2);
+    advance(field,4);
     check(field.helperTractor().enabled && field.helperTractor().x<640 && field.helperTractor().ballId,
         "reinforcement failed to arrive and independently collect actual snow");
     const auto helperId=field.helperTractor().ballId;
@@ -555,7 +555,7 @@ void checkTractorPersonalityActions()
         "failed duplicate grab counted a theft");
     field.releaseBall(0,0);
     field.setTractorAction("work");
-    advance(field,8);
+    advance(field,16);
     check(!field.helperTractor().enabled,"reinforcement did not depart after returning to normal work");
     field.setTractorAction("home");
     advance(field,10);

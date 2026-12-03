@@ -5,6 +5,11 @@ Item {
     id: root
     required property var vehicle
     property bool agitated: false
+    property real garlandPhase: 0
+    Timer {
+        interval:200;repeat:true;running:root.visible
+        onTriggered:root.garlandPhase=(root.garlandPhase+.45)%(2*Math.PI)
+    }
     visible: !!vehicle && vehicle.enabled === true && vehicle.hidden !== true
 
     Item {
@@ -19,11 +24,12 @@ Item {
         component Bulb: Item {
             required property string lampColor
             property real phase:0
-            readonly property real brightness:.76+.24*Math.sin(tractor.wheelAngle*.23+phase)
+            readonly property real brightness:.2+.8*(.5+.5*Math.sin(root.garlandPhase+phase))
             width:6;height:6
-            Rectangle {anchors.centerIn:parent;width:7;height:7;radius:width/2;color:parent.lampColor;opacity:.19*parent.brightness}
-            Rectangle {anchors.centerIn:parent;width:2.6;height:3.1;radius:1.2;color:parent.lampColor;opacity:parent.brightness}
-            Rectangle {x:2.1;y:.9;width:1.8;height:1;color:"#355c45"}
+            Rectangle {anchors.centerIn:parent;width:11;height:11;radius:width/2;color:parent.lampColor;opacity:.38*parent.brightness}
+            Rectangle {anchors.centerIn:parent;width:3.8;height:4.2;radius:1.3;color:parent.lampColor;opacity:parent.brightness}
+            Rectangle {anchors.centerIn:parent;width:1.5;height:1.8;radius:.5;color:"#fff7da";opacity:.9*parent.brightness}
+            Rectangle {x:2.1;y:.2;width:1.8;height:1;color:"#355c45"}
         }
         Rectangle {
             x:69;y:30;width:4;height:4;radius:1

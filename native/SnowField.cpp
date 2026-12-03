@@ -26,7 +26,7 @@ constexpr double unitSphereVolume = 4.1887902047863905; // 4π/3.
 // Snow grains fill 70% of the packed ball volume, with the rest representing pores.
 constexpr double ballPacking = 0.70;
 constexpr float shelfBarGap = 6.0f;
-constexpr float tractorSpeed = 100.0f;
+constexpr float tractorSpeed = 50.0f;
 constexpr float tractorBucketReach = 38.0f;
 constexpr float tractorBladeHeight = 8.0f;
 constexpr float tractorWheelRadius = 8.0f;
@@ -937,7 +937,7 @@ void SnowField::advanceTractor(float dt)
     Tractor &t = m_tractor;
     const float oldX = t.x, oldY = t.y;
     if (a == QStringLiteral("home")) {
-        t.x += t.direction * 350.0f * dt;
+        t.x += t.direction * (3.5f * tractorSpeed) * dt;
         t.x = std::clamp(t.x, -100.0f, m_width + 100);
     } else if (a == QStringLiteral("chase") || a == QStringLiteral("patrol")) {
         const float tx = a == QStringLiteral("chase") ? std::clamp(m_pointerX, 40.0f, std::max(40.0f,m_width-40))
@@ -945,7 +945,7 @@ void SnowField::advanceTractor(float dt)
         const float ty = a == QStringLiteral("chase") ? std::clamp(m_pointerY+30, 80.0f, std::max(80.0f,m_height))
             : m_height * (.62f + .27f * std::cos(m_actionElapsed * 1.3f));
         const float dx = tx-t.x, dy = ty-t.y, distance = std::hypot(dx,dy);
-        const float fraction = distance > .01f ? std::min(1.0f, 245 * dt / distance) : 0;
+        const float fraction = distance > .01f ? std::min(1.0f, (2.45f * tractorSpeed) * dt / distance) : 0;
         t.x += dx*fraction; t.y += dy*fraction;
         if (std::abs(dx)>1) t.direction = dx>0 ? 1 : -1;
         t.lift = .5f + .5f * std::sin(m_actionElapsed * 12);

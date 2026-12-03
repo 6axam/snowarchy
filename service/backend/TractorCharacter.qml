@@ -136,7 +136,13 @@ Item {
         vehicle:root.vehicle
         agitated:root.stage>=3 && root.reacting
     }
-    SnowTractor { anchors.fill:parent;vehicle:root.engine.helperTractorState }
+    Loader {
+        anchors.fill:parent
+        active:root.engine.helperTractorState.enabled === true
+        sourceComponent: Component {
+            SnowTractor {vehicle:root.engine.helperTractorState}
+        }
+    }
     Rectangle {
         visible:root.shown && ["strike","lunch","complaint","sick","engineOff"].indexOf(root.action)>=0
         x:Math.max(5,Math.min(root.width-width-5,Number(root.vehicle.x)-width/2))

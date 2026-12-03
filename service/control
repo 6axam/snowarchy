@@ -13,6 +13,10 @@ try:
 except (OSError,ValueError,TypeError): weather={'density':1,'wind':0,'tractor':True}
 if not weather_path.exists(): weather_path.write_text(json.dumps(weather))
 env=os.environ.copy()
+# Quickshell may use jemalloc. A small overlay does not need an arena for
+# every worker thread; bound fragmentation and return unused pages promptly.
+# Respect an allocator policy explicitly supplied by the user's session.
+env.setdefault('MALLOC_CONF','narenas:2,dirty_decay_ms:1000,muzzy_decay_ms:1000')
 env['QML_IMPORT_PATH']=str(config/'imports')+(':'+env['QML_IMPORT_PATH'] if env.get('QML_IMPORT_PATH') else '')
 def installed():
     try:

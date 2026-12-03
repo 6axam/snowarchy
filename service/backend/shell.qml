@@ -28,15 +28,11 @@ ShellRoot {
             } catch (_) {}
         }
     }
-    Process {
-        command: ["python3", decodeURIComponent(Qt.resolvedUrl("pointer-observer.py").toString().replace(/^file:\/\//,""))]
-        running: true
-        stdout: SplitParser { onRead: data => {
-            try {
-                var p=JSON.parse(data)
-                root.pointerX=p[0]; root.pointerY=p[1]; root.pointerTime=Date.now()
-            } catch (_) {}
-        } }
+    NativePointer {
+        enabled: true
+        onPositionChanged: {
+            root.pointerX=globalX;root.pointerY=globalY;root.pointerTime=Date.now()
+        }
     }
     Variants {
         model: Quickshell.screens
@@ -78,7 +74,7 @@ ShellRoot {
                 fullscreen=current.fullscreen
             }
             function shovel(x, y) {
-                if(dragging && x===lastX && y===lastY) return
+                if(x===lastX && y===lastY) return
                 var now = Date.now(), dt = (now-lastMove)/1000
                 if (!lastMove || dt > .4) { lastX=x; lastY=y; dt=.033 }
                 if(dragging) {
@@ -128,7 +124,10 @@ ShellRoot {
                 }
                 onCanceled: {if(snow.dragging)simulation.release(0,0);snow.dragging=false;snow.lastMove=0}
             }
-            Timer { interval: 100; repeat: true; running: true; triggeredOnStart: true; onTriggered: { Hyprland.refreshToplevels(); snow.refreshWindows() } }
+            Timer {
+                interval:100;repeat:true;running:true;triggeredOnStart:true
+                onTriggered: { Hyprland.refreshToplevels();snow.refreshWindows() }
+            }
             Connections {
                 target: root
                 function onPointerTimeChanged() {

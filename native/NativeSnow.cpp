@@ -1,4 +1,5 @@
 #include "NativeSnow.h"
+#include "SoftwareSnowNode.h"
 
 #include <QImage>
 #include <QJSValue>
@@ -64,7 +65,8 @@ public:
         auto *paint = new QSGTextureMaterial;
         paint->setTexture(texture);
         paint->setFiltering(QSGTexture::Linear);
-        // Each pile section keeps its own GPU buffers when other sections change.
+        // Keep dirty sections independent; batching them increased resident
+        // memory in the measured workload without a meaningful CPU gain.
         paint->setFlag(QSGMaterial::NoBatching);
         setMaterial(paint);
         setFlag(OwnsMaterial);
@@ -73,8 +75,14 @@ public:
     QSGGeometry::TexturedPoint2D *prepare(int count)
     {
         QSGGeometry *mesh = geometry();
-        if (count > m_capacity) {
-            m_capacity = std::max(count, m_capacity + m_capacity / 2 + 32);
+        // A large shattered ball can briefly put the entire field in flight. Do not
+        // pin that peak-sized CPU/GPU buffer for the rest of the session.
+        m_smallFrames = m_capacity > 512 && count < m_capacity / 4 ? m_smallFrames + 1 : 0;
+        const bool shrink = m_smallFrames >= 150;
+        if (count > m_capacity || shrink) {
+            m_capacity = shrink ? std::max(64, count + count / 2 + 32)
+                                : std::max(count, m_capacity + m_capacity / 2 + 32);
+            m_smallFrames = 0;
             mesh->allocate(4 * m_capacity, 6 * m_capacity);
             auto *indices = mesh->indexDataAsUInt();
             for (unsigned int i = 0; i < unsigned(m_capacity); ++i) {
@@ -100,7 +108,7 @@ public:
     std::uint64_t revision = 0;
 
 private:
-    int m_capacity = 0;
+    int m_capacity = 0, m_smallFrames = 0;
 };
 
 void addFlake(QSGGeometry::TexturedPoint2D *&out, const SnowField::Grain &grain, bool resting = false)
@@ -137,28 +145,43 @@ public:
         if (shape == revision) return;
         revision = shape;
         const int columns = int(bed.columns.size());
-        std::vector<float> heights(columns, 0);
-        for (int i=0; i<columns; ++i) {
-            const auto &stack = bed.columns[i];
-            if (!stack.empty()) heights[i] = float(stack.size());
+        const auto height = [&](int column) {
+            return column >= 0 && column < columns ? float(bed.columns[column].size()) : 0.0f;
+        };
+        const auto smooth = [&](int boundary) {
+            if (boundary <= 0 || boundary > columns) return 0.0f;
+            const int column = boundary - 1;
+            return .2f * height(column - 1) + .6f * height(column) + .2f * height(column + 1);
+        };
+        // Empty intervals only generated degenerate/invisible triangles. Keep
+        // geometry proportional to the snow that is actually on this shelf.
+        int segments = 0;
+        float h0 = 0;
+        for (int i = 0; i <= columns; ++i) {
+            const float h1 = smooth(i + 1);
+            if (h0 > 0 || h1 > 0) ++segments;
+            h0 = h1;
         }
-        std::vector<float> smooth(columns+2,0);
-        for(int i=0;i<columns;i++) {
-            const float left = i>0 ? heights[i-1] : 0;
-            const float right = i+1<columns ? heights[i+1] : 0;
-            smooth[i+1] = .2f*left + .6f*heights[i] + .2f*right;
+        const int vertices = 12 * segments;
+        auto *mesh = geometry();
+        smallUpdates = capacity > 2048 && vertices < capacity / 4 ? smallUpdates + 1 : 0;
+        if (capacity < vertices || smallUpdates >= 150) {
+            capacity = vertices;
+            smallUpdates = 0;
+            mesh->allocate(capacity);
         }
-        const int vertices=12*(columns+1);
-        auto *mesh=geometry();
-        if(capacity<vertices) {capacity=vertices;mesh->allocate(capacity);}
         auto *out=mesh->vertexDataAsColoredPoint2D();
         const auto point=[&out](float x,float y,bool top,int alpha) {
             (out++)->set(x,y,(top ? 241 : 207)*alpha/255,(top ? 248 : 224)*alpha/255,(top ? 255 : 236)*alpha/255,alpha);
         };
+        h0 = 0;
         for(int i=0;i<=columns;i++) {
+            const float h1 = smooth(i + 1);
+            const float previousHeight = std::exchange(h0, h1);
+            if (previousHeight <= 0 && h1 <= 0) continue;
             const float x0=i==0 ? 0 : (i-.5f)*bed.spacing;
             const float x1=i==columns ? bed.width : (i+.5f)*bed.spacing;
-            const float h0=smooth[i],h1=smooth[i+1];
+            const float h0 = previousHeight;
             point(x0,-h0,true,255);point(x0,0,false,255);point(x1,-h1,true,255);
             point(x1,-h1,true,255);point(x0,0,false,255);point(x1,0,false,255);
             // A one-pixel feather keeps the contour soft without a rectangular cap.
@@ -169,7 +192,7 @@ public:
     }
 private:
     std::uint64_t revision=0;
-    int capacity=0;
+    int capacity=0, smallUpdates=0;
 };
 
 class SnowScene : public QSGNode
@@ -192,7 +215,7 @@ public:
     void update(const SnowField &field)
     {
         const auto &air = field.air();
-        if (!air.empty() || m_airCount != 0) {
+        {
             auto *vertices = m_air->prepare(int(air.size()));
             for (const SnowField::Grain &grain : air)
                 addFlake(vertices, grain);
@@ -561,6 +584,12 @@ QString NativeSnow::stats() const
 
 QSGNode *NativeSnow::updatePaintNode(QSGNode *oldNode, UpdatePaintNodeData *)
 {
+    if (window()->rendererInterface()->graphicsApi() == QSGRendererInterface::Software) {
+        auto *scene = static_cast<SoftwareSnowNode *>(oldNode);
+        if (!scene) scene = new SoftwareSnowNode(window(), snowTexture());
+        scene->sync(m_field, QSizeF(width(), height()));
+        return scene;
+    }
     auto *scene = static_cast<SnowScene *>(oldNode);
     if (!scene)
         scene = new SnowScene(window());
