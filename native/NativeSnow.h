@@ -11,6 +11,7 @@ class NativeSnow : public QQuickItem
 {
     Q_OBJECT
     Q_PROPERTY(QVariantMap tractorState READ tractorState NOTIFY objectsChanged)
+    Q_PROPERTY(QVariantMap helperTractorState READ helperTractorState NOTIFY objectsChanged)
     Q_PROPERTY(bool tractorEnabled READ tractorEnabled WRITE setTractorEnabled NOTIFY tractorEnabledChanged)
     Q_PROPERTY(QVariantList ballStates READ ballStates NOTIFY objectsChanged)
     Q_PROPERTY(QVariantList smearStates READ smearStates NOTIFY objectsChanged)
@@ -38,6 +39,9 @@ public:
     void setRunning(bool value);
 
     QVariantMap tractorState() const { return m_tractorState; }
+    QVariantMap helperTractorState() const { return m_helperTractorState; }
+    Q_INVOKABLE void setTractorAction(const QString &action);
+    Q_INVOKABLE void setTractorPointer(qreal x, qreal y);
     bool tractorEnabled() const { return m_tractorEnabled; }
     void setTractorEnabled(bool value);
     QVariantList ballStates() const { return m_ballStates; }
@@ -51,6 +55,7 @@ public:
 
 signals:
     void objectsChanged();
+    void tractorSnowStolen();
     void tractorEnabledChanged();
     void topYChanged();
     void ledgesChanged();
@@ -77,7 +82,7 @@ private:
     QElapsedTimer m_inputClock;
     QVariantList m_ledges, m_inputRects;
     QVariantList m_ballStates, m_smearStates, m_ballRects;
-    QVariantMap m_tractorState;
+    QVariantMap m_tractorState, m_helperTractorState;
     bool m_tractorEnabled = true;
     std::uint64_t m_objectsRevision = ~std::uint64_t(0);
     std::uint64_t m_inputRevision = 0, m_brushCalls = 0, m_totalKicked = 0;

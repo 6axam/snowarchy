@@ -364,6 +364,18 @@ void NativeSnow::setTractorEnabled(bool value)
     emit tractorEnabledChanged();
 }
 
+void NativeSnow::setTractorAction(const QString &action)
+{
+    m_field.setTractorAction(action);
+    refreshObjects();
+    update();
+}
+
+void NativeSnow::setTractorPointer(qreal x, qreal y)
+{
+    m_field.setTractorPointer(float(x),float(y));
+}
+
 void NativeSnow::setRunning(bool value)
 {
     if (m_running == value)
@@ -439,14 +451,24 @@ void NativeSnow::refreshObjects()
 {
     if(m_objectsRevision == m_field.objectsRevision()) return;
     m_objectsRevision = m_field.objectsRevision();
-    const auto &tractor=m_field.tractor();
-    int pushedMass=0;
-    double pushedRadius=0;
-    for(const auto &ball:m_field.balls()) if(ball.id==tractor.ballId) {pushedMass=int(ball.grains.size());pushedRadius=ball.radius;break;}
-    m_tractorState=QVariantMap{{"x",tractor.x},{"y",tractor.y},{"direction",tractor.direction},
-        {"wheelAngle",tractor.wheelAngle},{"lift",tractor.lift},{"dumping",tractor.dumping},
-        {"enabled",tractor.enabled},{"load",pushedMass},{"loadRadius",pushedRadius},{"ballId",QString::number(tractor.ballId)},
-        {"dumped",qulonglong(tractor.dumped)},{"trips",qulonglong(tractor.trips)}};
+    const auto vehicleState = [&](const SnowField::Tractor &tractor, bool helper) {
+        int mass=0; double radius=0;
+        for(const auto &ball:m_field.balls()) if(ball.id==tractor.ballId) {mass=int(ball.grains.size());radius=ball.radius;break;}
+        const QString action = helper ? QStringLiteral("work") : m_field.tractorAction();
+        const bool parked = action=="engineOff" || action=="strike" || action=="sick" || action=="complaint"
+            || action=="lunch" || action=="breakdown";
+        const bool honking = !helper && (action=="horn" || action=="chase" || action=="patrol");
+        const bool flash = std::fmod(m_field.tractorActionElapsed(), .65f) < .23f;
+        const bool horn = honking && flash;
+        return QVariantMap{{"x",tractor.x},{"y",tractor.y},{"direction",tractor.direction},
+            {"wheelAngle",tractor.wheelAngle},{"lift",tractor.lift},{"dumping",tractor.dumping},
+            {"enabled",tractor.enabled && m_tractorEnabled},{"load",mass},{"loadRadius",radius},
+            {"ballId",QString::number(tractor.ballId)},{"dumped",qulonglong(tractor.dumped)},
+            {"trips",qulonglong(tractor.trips)},{"action",action},{"engineOn",!parked},
+            {"headlights",!parked && (!honking || flash)},{"horn",horn},{"hidden",action=="home" && (tractor.x < -80 || tractor.x > width()+80)}};
+    };
+    m_tractorState = vehicleState(m_field.tractor(), false);
+    m_helperTractorState = vehicleState(m_field.helperTractor(), true);
     QVariantList balls, smears, rects;
     for(const auto &ball : m_field.balls()) {
         balls.push_back(QVariantMap{
@@ -465,8 +487,11 @@ void NativeSnow::refreshObjects()
 
 bool NativeSnow::press(qreal x,qreal y)
 {
+    const auto before = m_field.tractorThefts();
     const bool picked=m_field.grabBall(float(x),float(y));
-    refreshObjects(); return picked;
+    refreshObjects();
+    if (m_field.tractorThefts() != before) emit tractorSnowStolen();
+    return picked;
 }
 
 void NativeSnow::drag(qreal x,qreal y,qreal seconds)

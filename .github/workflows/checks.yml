@@ -20,5 +20,7 @@ jobs:
         run: ctest --test-dir build/native --output-on-failure
       - name: Window geometry
         run: node tests/window-geometry.cjs
+      - name: Tractor personality
+        run: node tests/tractor-mind.cjs
       - name: Installer isolation
         run: bash tests/installer-test.sh

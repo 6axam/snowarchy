@@ -98,7 +98,15 @@ ShellRoot {
                 ledges: snow.windowShelves
                 emissionRate: [80,180,340][root.density]
             }
-            SnowTractor { anchors.fill:parent; vehicle:simulation.tractorState }
+            TractorCharacter {
+                id: tractorCharacter
+                anchors.fill:parent
+                engine:simulation
+                screenName:snow.screen.name
+                pointerX:root.pointerX-snow.screen.x
+                pointerY:root.pointerY-snow.screen.y
+                active:!snow.fullscreen && root.tractorOn
+            }
             SnowObjects { anchors.fill: parent; engine: simulation }
             MouseArea {
                 anchors.fill:parent
@@ -136,6 +144,7 @@ ShellRoot {
                 function masks(): string { return JSON.stringify(simulation.inputRects) }
                 function shelves(): string { return JSON.stringify(snow.windowShelves) }
                 function tractor(): string {return JSON.stringify(simulation.tractorState)}
+                function character(): string {return tractorCharacter.snapshot()}
                 function balls(): string { return JSON.stringify(simulation.ballStates) }
                 function interaction(): string {return JSON.stringify({dragging:snow.dragging,x:snow.lastX,y:snow.lastY,vx:snow.throwVX,vy:snow.throwVY})}
                 function smears(): string { return JSON.stringify(simulation.smearStates) }

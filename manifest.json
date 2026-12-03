@@ -2,9 +2,9 @@
   "schemaVersion": 1,
   "id": "maks.holiday-snow",
   "name": "Snowarchy ❄️",
-  "version": "1.8.0",
+  "version": "1.9.0",
   "author": "6axam",
-  "description": "Новогодний вайб для Omarchy: живой снег, объёмные снежки, снеговики и нарядный трактор с ёлочкой.",
+  "description": "Новогодний снег, объёмные снежки и нарядный трактор с характером, памятью и собственным мнением.",
   "kinds": [
     "bar-widget"
   ],

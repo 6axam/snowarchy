@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 #include <utility>
+#include <QStringList>
 
 namespace {
 constexpr float gutter = 30.0f;
@@ -108,6 +109,8 @@ void SnowField::setViewport(float width, float height, float topY)
         ++m_objectsRevision;
     }
     positionTractorBall(0);
+    m_helperTractor.y = height;
+    m_helperTractor.x = std::clamp(m_helperTractor.x, -100.0f, width + 100.0f);
     ++m_bedRevision;
 }
 
@@ -218,6 +221,63 @@ void SnowField::setTractorEnabled(bool enabled)
         m_tractor.speed = enabled && m_tractorPhase == TractorPhase::Driving && m_width > 0 ? tractorSpeed : 0;
         ++m_objectsRevision;
     }
+}
+
+void SnowField::setTractorPointer(float x, float y)
+{
+    if (std::isfinite(x) && std::isfinite(y)) { m_pointerX = x; m_pointerY = y; }
+}
+
+void SnowField::setTractorAction(const QString &requested)
+{
+    static const QStringList allowed = {"work", "engineOff", "home", "strike", "chase", "dump", "pile",
+        "lunch", "reinforcement", "slow", "avoid", "breakdown", "patrol", "horn", "complaint", "sick"};
+    const QString action = allowed.contains(requested) ? requested : QStringLiteral("work");
+    if (action == m_tractorAction) return;
+    const QString previous = m_tractorAction;
+    m_tractorAction = action;
+    m_actionElapsed = 0;
+    m_tractorPhase = TractorPhase::Driving;
+    m_tractorPhaseElapsed = 0;
+    m_tractor.dumping = false;
+    m_tractor.lift = 0;
+    if (previous == QStringLiteral("reinforcement")) m_helperLeaving = true;
+    // A promised stoppage always happens in view, not at the off-screen turnaround.
+    if (action != QStringLiteral("home") && action != QStringLiteral("work"))
+        m_tractor.x = std::clamp(m_tractor.x, 45.0f, std::max(45.0f, m_width - 45.0f));
+    m_tractor.y = m_height;
+    if (action == QStringLiteral("home")) m_tractor.direction = m_tractor.x < m_width * .5f ? -1 : 1;
+    if (action == QStringLiteral("pile")) collectTractor(0, m_width);
+    if (action == QStringLiteral("dump") || action == QStringLiteral("pile")) {
+        if (Ball *ball = findBall(m_tractor.ballId)) {
+            if (action == QStringLiteral("pile")) {
+                ball->x = std::clamp(m_pointerX, 40.0f, std::max(40.0f, m_width - 40.0f));
+                ball->y = m_height - ball->radius - 8;
+            }
+            breakBall(*ball, 190);
+        }
+        m_tractor.ballId = 0;
+    } else if (action == QStringLiteral("chase") || action == QStringLiteral("patrol")) {
+        const auto dumped = m_tractor.dumped;
+        releaseTractorBall();
+        m_tractor.dumped = dumped;
+    }
+    if (action == QStringLiteral("reinforcement") && !m_helperTractor.enabled) {
+        m_helperTractor.enabled = true;
+        m_helperTractor.x = m_width + 55;
+        m_helperTractor.y = m_height;
+        m_helperTractor.direction = -1;
+        m_helperPhase = TractorPhase::Driving;
+        m_helperPhaseElapsed = 0;
+        m_helperLeaving = false;
+    }
+    if (action == QStringLiteral("reinforcement")) m_helperLeaving = false;
+    if (action == QStringLiteral("work")) {
+        m_tractor.x = std::clamp(m_tractor.x, -45.0f, m_width + 45);
+        m_tractor.y = m_height;
+    }
+    positionTractorBall(0);
+    ++m_objectsRevision;
 }
 
 float SnowField::sample()
@@ -349,6 +409,7 @@ void SnowField::step(float dt)
     for (Bed &bed : m_windows)
         flow(bed, dt, false);
     advanceTractor(dt);
+    advanceHelperTractor(dt);
     advanceBalls(dt);
 }
 
@@ -579,8 +640,14 @@ bool SnowField::grabBall(float x, float y)
         return false;
 
     stopRolling();
-    if (m_tractor.ballId == hit->id)
+    if (m_tractor.ballId == hit->id) {
         m_tractor.ballId = 0;
+        ++m_tractorThefts;
+    }
+    if (m_helperTractor.ballId == hit->id) {
+        m_helperTractor.ballId = 0;
+        ++m_tractorThefts;
+    }
     m_heldBall = hit->id;
     m_grabX = hit->x - x;
     m_grabY = hit->y - y;
@@ -651,7 +718,7 @@ int SnowField::rollSnow(float x, float y, float oldX, float oldY, float seconds)
         float nearest = std::numeric_limits<float>::infinity();
         for (Ball &existing : m_balls) {
             const float gap = std::abs(existing.x - oldX);
-            if (existing.id != m_tractor.ballId && existing.resting && existing.supportBed == bed.id
+            if (existing.id != m_tractor.ballId && existing.id != m_helperTractor.ballId && existing.resting && existing.supportBed == bed.id
                 && gap < existing.radius + brushRadius
                 && gap < nearest && std::abs(oldY - (existing.y + existing.radius)) <= brushRadius) {
                 ball = &existing;
@@ -672,7 +739,7 @@ int SnowField::rollSnow(float x, float y, float oldX, float oldY, float seconds)
     float obstacle = std::numeric_limits<float>::infinity();
     for (const Ball &other : m_balls) {
         const float ahead = direction * (other.x - start);
-        if ((ball && other.id == ball->id) || other.id == m_tractor.ballId || other.held
+        if ((ball && other.id == ball->id) || other.id == m_tractor.ballId || other.id == m_helperTractor.ballId || other.held
             || other.supportBed != bed.id || ahead <= 0)
             continue;
         obstacle = std::min(obstacle, ahead - other.radius);
@@ -860,6 +927,71 @@ void SnowField::releaseTractorBall()
 
 void SnowField::advanceTractor(float dt)
 {
+    if (!m_tractor.enabled) return;
+    m_actionElapsed += dt;
+    const QString &a = m_tractorAction;
+    if (a == QStringLiteral("work") || a == QStringLiteral("slow") || a == QStringLiteral("reinforcement")) {
+        advanceTractorDriving(dt);
+        return;
+    }
+    Tractor &t = m_tractor;
+    const float oldX = t.x, oldY = t.y;
+    if (a == QStringLiteral("home")) {
+        t.x += t.direction * 350.0f * dt;
+        t.x = std::clamp(t.x, -100.0f, m_width + 100);
+    } else if (a == QStringLiteral("chase") || a == QStringLiteral("patrol")) {
+        const float tx = a == QStringLiteral("chase") ? std::clamp(m_pointerX, 40.0f, std::max(40.0f,m_width-40))
+            : m_width * (.5f + .42f * std::sin(m_actionElapsed * 1.1f));
+        const float ty = a == QStringLiteral("chase") ? std::clamp(m_pointerY+30, 80.0f, std::max(80.0f,m_height))
+            : m_height * (.62f + .27f * std::cos(m_actionElapsed * 1.3f));
+        const float dx = tx-t.x, dy = ty-t.y, distance = std::hypot(dx,dy);
+        const float fraction = distance > .01f ? std::min(1.0f, 245 * dt / distance) : 0;
+        t.x += dx*fraction; t.y += dy*fraction;
+        if (std::abs(dx)>1) t.direction = dx>0 ? 1 : -1;
+        t.lift = .5f + .5f * std::sin(m_actionElapsed * 12);
+    } else if (a == QStringLiteral("avoid")) {
+        if (std::hypot(m_pointerX-t.x,m_pointerY-t.y)<230) {
+            t.direction = m_pointerX < t.x ? 1 : -1;
+            t.x = std::clamp(t.x + t.direction * tractorSpeed * 1.3f * dt, 40.0f, std::max(40.0f,m_width-40));
+        }
+    } else {
+        // Parked actions share one engine state; visual props distinguish strike/lunch/repair.
+        t.lift = a == QStringLiteral("dump") || a == QStringLiteral("pile")
+            ? std::min(1.0f,m_actionElapsed*2) : 0;
+    }
+    t.speed = std::hypot(t.x-oldX,t.y-oldY) / std::max(.001f,dt);
+    t.wheelAngle = std::fmod(t.wheelAngle+(t.x-oldX)/tractorWheelRadius,6.2831853f);
+    positionTractorBall(t.x-oldX);
+    ++m_objectsRevision;
+}
+
+void SnowField::advanceHelperTractor(float dt)
+{
+    if (!m_tractor.enabled || !m_helperTractor.enabled) return;
+    // Run the same collector for the second vehicle with its own trip and bucket state.
+    std::swap(m_tractor,m_helperTractor);
+    std::swap(m_tractorPhase,m_helperPhase);
+    std::swap(m_tractorPhaseElapsed,m_helperPhaseElapsed);
+    if (m_helperLeaving) {
+        const float dx = m_tractor.direction * tractorSpeed * dt;
+        m_tractor.x += dx;
+        m_tractor.wheelAngle = std::fmod(m_tractor.wheelAngle+dx/tractorWheelRadius,6.2831853f);
+        positionTractorBall(dx);
+        if (m_tractor.x < -85 || m_tractor.x > m_width+85) {
+            releaseTractorBall();
+            m_tractor.enabled = false;
+        }
+    } else {
+        advanceTractorDriving(dt);
+    }
+    std::swap(m_tractor,m_helperTractor);
+    std::swap(m_tractorPhase,m_helperPhase);
+    std::swap(m_tractorPhaseElapsed,m_helperPhaseElapsed);
+    ++m_objectsRevision;
+}
+
+void SnowField::advanceTractorDriving(float dt)
+{
     Tractor &tractor = m_tractor;
     if (!tractor.enabled)
         return;
@@ -868,9 +1000,10 @@ void SnowField::advanceTractor(float dt)
     case TractorPhase::Driving: {
         const float edge = tractor.direction > 0 ? m_width + tractorParkingOffset : -tractorParkingOffset;
         const float oldX = tractor.x;
-        const float displacement = tractor.direction * tractorSpeed * dt;
+        const float speed = m_tractorAction == QStringLiteral("slow") ? tractorSpeed * .5f : tractorSpeed;
+        const float displacement = tractor.direction * speed * dt;
         tractor.x = tractor.direction > 0 ? std::min(edge, oldX + displacement) : std::max(edge, oldX + displacement);
-        tractor.speed = tractorSpeed;
+        tractor.speed = speed;
         const float reach = tractor.direction * tractorBucketReach;
         if (tractor.x != oldX) {
             // Only the driven bucket track collects snow. Growth can move the ball center ahead of it.
@@ -1009,7 +1142,7 @@ void SnowField::advanceBalls(float dt)
         Ball *stackOn = nullptr;
         float stackY = groundY;
         for (Ball &base : m_balls) {
-            if (base.id == ball.id || base.id == m_tractor.ballId || base.held || base.grains.empty() || ball.y > base.y)
+            if (base.id == ball.id || base.id == m_tractor.ballId || base.id == m_helperTractor.ballId || base.held || base.grains.empty() || ball.y > base.y)
                 continue;
             const float span = base.radius + ball.radius;
             const float offset = ball.x - base.x;
@@ -1033,7 +1166,7 @@ void SnowField::advanceBalls(float dt)
         } else {
             // Other circle contacts deflect throws without changing either snowball's mass.
             for (const Ball &other : m_balls) {
-                if (other.id == ball.id || other.id == m_tractor.ballId || other.held || other.grains.empty())
+                if (other.id == ball.id || other.id == m_tractor.ballId || other.id == m_helperTractor.ballId || other.held || other.grains.empty())
                     continue;
                 const float span = other.radius + ball.radius;
                 const float dx = ball.x - other.x, dy = ball.y - other.y;

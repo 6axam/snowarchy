@@ -81,6 +81,12 @@ public:
     void setLedges(const std::vector<Ledge> &ledges);
     void setWind(float wind);
     void setTractorEnabled(bool enabled);
+    void setTractorAction(const QString &action);
+    void setTractorPointer(float x, float y);
+    const QString &tractorAction() const { return m_tractorAction; }
+    float tractorActionElapsed() const { return m_actionElapsed; }
+    const Tractor &helperTractor() const { return m_helperTractor; }
+    std::uint64_t tractorThefts() const { return m_tractorThefts; }
     void seedSky(float emissionRate);
     void advance(float seconds, float emissionRate);
     int brush(float x, float y, float oldX, float oldY, float seconds);
@@ -131,6 +137,8 @@ private:
     void advanceBalls(float seconds);
     void breakBall(Ball &ball, float impactSpeed);
     void advanceTractor(float seconds);
+    void advanceHelperTractor(float seconds);
+    void advanceTractorDriving(float seconds);
     void collectTractor(float from, float to);
     void mergeTractorBalls(float from, float to);
     void positionTractorBall(float displacement);
@@ -153,7 +161,13 @@ private:
     std::vector<Bed> m_windows;
     std::vector<Grain> m_air;
     std::vector<Ball> m_balls;
-    Tractor m_tractor;
+    Tractor m_tractor, m_helperTractor;
+    QString m_tractorAction = QStringLiteral("work");
+    float m_pointerX = -9999, m_pointerY = -9999, m_actionElapsed = 0;
+    bool m_helperLeaving = false;
+    std::uint64_t m_tractorThefts = 0;
+    TractorPhase m_helperPhase = TractorPhase::Driving;
+    float m_helperPhaseElapsed = 0;
     TractorPhase m_tractorPhase = TractorPhase::Driving;
     float m_tractorPhaseElapsed = 0;
 };

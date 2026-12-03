@@ -1,16 +1,18 @@
+pragma ComponentBehavior: Bound
 import QtQuick
 
 Item {
     id: root
     required property var vehicle
-    visible: !!vehicle && vehicle.enabled === true
+    property bool agitated: false
+    visible: !!vehicle && vehicle.enabled === true && vehicle.hidden !== true
 
     Item {
         id: tractor
         width:104; height:58
         x: Number(root.vehicle.x || 0)-48
         y: Number(root.vehicle.y || 0)-58
-        readonly property real lift: Number(root.vehicle.lift || 0)
+        readonly property real lift: Math.max(Number(root.vehicle.lift || 0),root.agitated ? .3+.25*Math.sin(tractor.wheelAngle*6) : 0)
         readonly property real wheelAngle: Number(root.vehicle.wheelAngle || 0)
         transform: Scale { origin.x:48;origin.y:58;xScale:root.vehicle.direction === -1 ? -1 : 1 }
 
@@ -22,6 +24,20 @@ Item {
             Rectangle {anchors.centerIn:parent;width:7;height:7;radius:width/2;color:parent.lampColor;opacity:.19*parent.brightness}
             Rectangle {anchors.centerIn:parent;width:2.6;height:3.1;radius:1.2;color:parent.lampColor;opacity:parent.brightness}
             Rectangle {x:2.1;y:.9;width:1.8;height:1;color:"#355c45"}
+        }
+        Rectangle {
+            x:69;y:30;width:4;height:4;radius:1
+            color:root.vehicle.headlights===false ? "#55616a" : "#fff2be"
+            z:2
+        }
+        Rectangle {
+            x:70;y:26;width:36;height:14;radius:8;color:"#ffe7a0"
+            opacity:root.vehicle.headlights===false ? 0 : (root.vehicle.horn===true || root.agitated ? .6 : .13)
+        }
+        Text {
+            x:48;y:-7;textFormat:Text.PlainText;text:"БИП!";color:"#ffcf70"
+            font.bold:true;font.pixelSize:12;visible:root.vehicle.horn===true || root.agitated
+            style:Text.Outline;styleColor:"#172a33"
         }
         // Tractor silhouette is static; moving wheels and bucket use scene-graph transforms.
         Canvas {

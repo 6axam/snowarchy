@@ -517,6 +517,61 @@ void checkBallBreak()
 
 }
 
+void checkTractorPersonalityActions()
+{
+    SnowField field(83491);
+    field.setViewport(640,360,34);
+    advance(field,30,180);
+    advance(field,8);
+    field.setTractorEnabled(true);
+    advance(field,2);
+    check(field.tractor().ballId != 0,"personality fixture tractor failed to collect snow");
+    const float x = field.tractor().x;
+    field.setTractorAction("engineOff");
+    advance(field,1);
+    check(field.tractor().x == x && field.tractor().speed == 0,
+        "stopped engine continued moving");
+    field.setTractorAction("slow");
+    advance(field,1);
+    check(std::abs(field.tractor().x-x-50)<.01f && field.tractor().speed==50,
+        "slow action must move and sweep at exactly half speed");
+    const auto ballId=field.tractor().ballId;
+    field.setTractorAction("dump");
+    check(field.tractor().ballId==0 && !field.air().empty() && field.massValid(),
+        "revenge dump must release original collected particles");
+    for (const auto &ball:field.balls()) if(ball.id==ballId)
+        check(ball.grains.empty(),"revenge dump left duplicated snow in old ball");
+    field.setTractorAction("reinforcement");
+    advance(field,2);
+    check(field.helperTractor().enabled && field.helperTractor().x<640 && field.helperTractor().ballId,
+        "reinforcement failed to arrive and independently collect actual snow");
+    const auto helperId=field.helperTractor().ballId;
+    auto found=std::find_if(field.balls().begin(),field.balls().end(),[&](const auto &b){return b.id==helperId;});
+    check(found!=field.balls().end(),"helper snowball absent");
+    const float hx=found->x,hy=found->y;
+    check(field.grabBall(hx,hy) && field.tractorThefts()==1 && !field.helperTractor().ballId,
+        "taking helper's collected snow must produce one theft");
+    check(!field.grabBall(hx,hy) && field.tractorThefts()==1,
+        "failed duplicate grab counted a theft");
+    field.releaseBall(0,0);
+    field.setTractorAction("work");
+    advance(field,8);
+    check(!field.helperTractor().enabled,"reinforcement did not depart after returning to normal work");
+    field.setTractorAction("home");
+    advance(field,10);
+    check(field.tractor().x < -80 || field.tractor().x >720,"home action failed to leave the screen");
+    field.setTractorAction("work");
+    advance(field,1);
+    check(field.tractor().y==360,"return from home did not restore floor work");
+    field.setTractorPointer(200,100);
+    field.setTractorAction("chase");
+    advance(field,2);
+    check(field.tractor().y<250,"cursor pursuit remained on the floor");
+    field.setTractorAction("work");
+    check(field.tractor().y==360 && field.massValid(),"conflicting movement action was not reset cleanly");
+    validateAllIDs(field);
+}
+
 int main()
 {
     checkPixelPacking();
@@ -528,6 +583,7 @@ int main()
     checkUncappedGrowth();
     checkNearBarWindow();
     checkTractor();
+    checkTractorPersonalityActions();
     checkTractorMerging();
     SnowField field(37704);
     field.setViewport(1920, 1080, 34);
