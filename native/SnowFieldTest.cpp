@@ -245,7 +245,7 @@ void checkUncappedGrowth()
     advance(field, 80, 2000);
     advance(field, 8);
     const int before = field.floor().count;
-    const int collected = field.brush(690, 535, 30, 535, 0.55f);
+    const int collected = field.brush(720, 535, 0, 535, 0.60f);
     check(before > 19000 && before == collected && field.floor().count == 0
               && field.balls().size() == 1 && field.balls()[0].radius > 50,
           "a dense full-width sweep should collect every grain past the previous radius limit");
@@ -404,7 +404,7 @@ void checkTractorMerging()
     field.setViewport(640, 360, 0);
     advance(field, 55, 180);
     advance(field, 7);
-    check(field.brush(190, 355, 30, 355, 0.4f) > 90, "could not roll the first loose ball and clear its approach");
+    check(field.brush(190, 355, 0, 355, 0.4f) > 90, "could not roll the first loose ball and clear its approach");
     advance(field, 0.5f);
     const auto firstId = field.balls()[0].id;
     const float firstRadius = field.balls()[0].radius;
@@ -592,6 +592,9 @@ int main()
     checkTractorMerging();
     SnowField field(37704);
     field.setViewport(1920, 1080, 34);
+    check(field.bar().x == 0 && field.floor().x == 0 && field.bar().width == 1920
+              && field.floor().width == 1920 && field.floor().columns.size() == 1920,
+          "screen snow shelves must reach both screen edges without side gutters");
     field.setLedges({{QStringLiteral("floating"), 580, 290, 660},
                      {QStringLiteral("attached"), 180, 38, 140}});
     check(field.windows().size() == 1, "a shelf near the bar must be ignored");

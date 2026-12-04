@@ -7,7 +7,6 @@
 #include <QStringList>
 
 namespace {
-constexpr float gutter = 30.0f;
 constexpr float brushRadius = 25.0f;
 constexpr float ballBreakSpeed = 140.0f;
 constexpr std::size_t airborneBirthLimit = 1800;
@@ -90,11 +89,11 @@ void SnowField::setViewport(float width, float height, float topY)
 
     if (width != m_width || topY != m_topY) {
         release(m_bar);
-        m_bar = makeBed(gutter, topY, std::max(0.0f, width - 2 * gutter), topY);
+        m_bar = makeBed(0, topY, std::max(0.0f, width), topY);
     }
     if (width != m_width || height != m_height) {
         release(m_floor, true);
-        m_floor = makeBed(gutter, height, std::max(0.0f, width - 2 * gutter), height);
+        m_floor = makeBed(0, height, std::max(0.0f, width), height);
     }
     m_width = width;
     m_height = height;

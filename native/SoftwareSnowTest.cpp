@@ -57,7 +57,7 @@ int main(int argc, char **argv)
     grainOn(const_cast<SnowField::Bed &>(field.windows()[0]),50,3);
     node.sync(field, QSizeF(384,240));
     image = render(node);
-    check(qAlpha(image.pixel(130,239))==255,"settled floor grain must cover its 1px cell");
+    check(qAlpha(image.pixel(int(floor.x)+100,239))==255,"settled floor grain must cover its 1px cell");
     check(qAlpha(image.pixel(130,139))==255,"window grain must render relative to ledge position");
     check(qAlpha(image.pixel(200,50))>0,"airborne sprite disappeared in software renderer");
     check(qAlpha(image.pixel(205,50))==0,"air sprite exceeded its physical bounds");
